@@ -101,5 +101,7 @@ export function fmtDur(sec) {
 
 export function spotifyAnchor(url) {
   if (!url) return el("span", { class: "muted" }, "—");
-  return el("a", { class: "spotify", href: url, target: "_blank", rel: "noopener" }, "▶ Spotify");
+  // Candidatas sem faixa no Spotify guardam o link do YouTube no mesmo campo.
+  const label = /youtu\.?be/i.test(url) ? "▶ YouTube" : "▶ Spotify";
+  return el("a", { class: "spotify", href: url, target: "_blank", rel: "noopener" }, label);
 }
