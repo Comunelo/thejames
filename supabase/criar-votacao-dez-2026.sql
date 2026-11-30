@@ -4,7 +4,8 @@
 -- (20 linhas, 19 músicas: "Go Your Own Way" veio duas vezes, com dois
 -- links do Andre — vira uma candidata só, com os dois links na nota).
 --
--- O que faz, numa transação só (ou tudo ou nada):
+-- O que faz, num único bloco DO (uma transação: ou tudo ou nada; o SQL
+-- Editor não mantém tabelas temporárias entre comandos separados):
 --   1. cadastra as 19 músicas como candidatas (pula as que já existem);
 --   2. abre uma votação nova só com essas 19.
 --
@@ -18,13 +19,17 @@
 -- >>> AJUSTE ANTES DE RODAR, se quiser: título, vagas e prazo abaixo. <<<
 -- =============================================================
 
-begin;
-
-create temp table _votacao_cfg on commit drop as
-select
-  'Novas músicas — dezembro/2026'::text        as titulo,
-  5::int                                        as vagas,   -- nº de vencedoras = votos por integrante
-  '2026-12-14 23:59:00-03'::timestamptz         as prazo;
+do $$
+declare
+  v_titulo  text        := 'Novas músicas — dezembro/2026';
+  v_vagas   int         := 5;   -- nº de vencedoras = votos por integrante
+  v_prazo   timestamptz := '2026-12-14 23:59:00-03';
+  v_total   int;
+  v_ids     uuid[];
+  v_presas  text;
+  v_poll_id uuid;
+begin
+  drop table if exists _sugestoes;
 
 create temp table _sugestoes on commit drop as
 select * from (values
@@ -105,14 +110,8 @@ where not exists (
 
 -- 2) Votação. Insere direto nas tabelas porque create_poll exige integrante
 --    logado (auth.uid()), que não existe no SQL Editor; a lógica é a mesma.
-do $$
-declare
-  v_cfg     record;
-  v_ids     uuid[];
-  v_presas  text;
-  v_poll_id uuid;
-begin
-  select * into v_cfg from _votacao_cfg;
+
+  select count(*) into v_total from _sugestoes;
 
   -- Alguma das 19 já está em outra votação, aprovada ou arquivada? Para tudo.
   select string_agg(c.title || ' (' || c.status || ')', ', ')
@@ -132,16 +131,16 @@ begin
     on public.slugify(c.title)  = public.slugify(s.title)
    and public.slugify(c.artist) = public.slugify(s.artist);
 
-  if coalesce(array_length(v_ids, 1), 0) <> (select count(*) from _sugestoes) then
+  if coalesce(array_length(v_ids, 1), 0) <> v_total then
     raise exception 'Esperava % candidatas, encontrei %.',
-      (select count(*) from _sugestoes), coalesce(array_length(v_ids, 1), 0);
+      v_total, coalesce(array_length(v_ids, 1), 0);
   end if;
-  if array_length(v_ids, 1) <= v_cfg.vagas then
+  if array_length(v_ids, 1) <= v_vagas then
     raise exception 'A votação precisa ter mais candidatas do que vagas.';
   end if;
 
   insert into public.polls (title, num_winners, deadline, created_by)
-  values (v_cfg.titulo, v_cfg.vagas, v_cfg.prazo,
+  values (v_titulo, v_vagas, v_prazo,
           (select id from public.members where is_admin order by created_at limit 1))
   returning id into v_poll_id;
 
@@ -150,8 +149,6 @@ begin
 
   update public.candidates set status = 'em_votacao' where id = any(v_ids);
 end $$;
-
-commit;
 
 -- Conferência: deve listar 19 candidatas 'em_votacao' na votação nova.
 select p.title as votacao, p.num_winners as vagas,
