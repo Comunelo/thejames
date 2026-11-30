@@ -41,7 +41,16 @@ Setup completo e passos pendentes: ver README.md.
   rodar ANTES do deploy do front que a usa) e
   `ajuste-possivel-show.sql` (comentários de catálogo + mensagens de
   `promote_event_to_show` na nomenclatura "possível show"; sem mudança de
-  lógica — rodar ANTES do deploy do front que o usa).
+  lógica — rodar ANTES do deploy do front que o usa) e
+  `criar-votacao-dez-2026.sql` (19 candidatas das sugestões de nov/2026 +
+  votação "Novas músicas — dezembro/2026"; rodado em produção em 30/11/2026).
+- Scripts para o SQL Editor do Supabase: nada de tabela temporária (nem
+  `begin/commit`) atravessando comandos — o editor não as mantém entre
+  comandos; pôr tudo num único bloco `do $$ … $$`. No SQL Editor `auth.uid()`
+  é NULL, então RPCs que exigem integrante logado (`create_poll` etc.) não
+  servem: inserir direto nas tabelas.
+- O campo `spotify_url` de candidatas pode guardar link do YouTube quando não
+  há faixa no Spotify; `spotifyAnchor` (`js/db.js`) troca o rótulo sozinho.
 
 - Set Lists (`banda/setlists.html`): listas reutilizáveis do repertório com
   ordem, intervalos, mapa de energia (rampa âmbar `.e1`–`.e5` no CSS) e
@@ -86,6 +95,11 @@ Setup completo e passos pendentes: ver README.md.
   (supabase.com/dashboard → Restore project, ~2 min, dados preservados).
   Prevenção: `.github/workflows/keep-alive.yml` pinga a API REST 2x/semana
   (seg+qui); se a run ficar vermelha, o projeto provavelmente pausou de novo.
+  ATENÇÃO: o ping NÃO bastou — pausou de novo entre 12 e 15/10/2026 com o
+  ping dando HTTP 200 duas vezes por semana (causa não apurada; restaurado em
+  30/11/2026). E o GitHub desativa o cron após 60 dias sem commits (aconteceu
+  no fim de out/2026; reativar com `gh workflow enable keep-alive.yml`).
+  Backstage fora do ar → primeiro checar o DNS do host e `gh run list`.
 - `js/config.js` contém a anon key do Supabase — pública por design, não é segredo.
 - Login do backstage é usuário + senha (Supabase Auth com e-mail sintético
   `<usuario>@thejames.local`; usuário = nome slugificado, senha inicial =
